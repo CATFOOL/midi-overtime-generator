@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Midi-QOL OverTime 生成器</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <header class="header">
+            <div class="logo">
+                <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+                    <circle cx="16" cy="16" r="14" stroke="currentColor" stroke-width="2"/>
+                    <path d="M16 6v10l7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+                <h1>Midi-QOL OverTime 生成器</h1>
+            </div>
+            <p class="subtitle">为 Foundry VTT 快速创建持续效果字符串</p>
+        </header>
+
+        <main class="main-content">
+            <div class="form-container">
+                <!-- Core Parameters Section -->
+                <section class="param-section">
+                    <div class="section-header">
+                        <span class="section-icon">⚙️</span>
+                        <h2>核心参数</h2>
+                    </div>
+                    
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="turn">触发时机</label>
+                            <p class="field-desc">效果在回合开始还是结束时触发</p>
+                            <div class="toggle-group">
+                                <button type="button" class="toggle-btn active" data-value="start" data-target="turn">回合开始</button>
+                                <button type="button" class="toggle-btn" data-value="end" data-target="turn">回合结束</button>
+                            </div>
+                            <input type="hidden" id="turn" value="start">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="label">效果名称</label>
+                            <p class="field-desc">显示的效果名称（含空格请用引号）</p>
+                            <input type="text" id="label" placeholder="例如：燃烧、中毒">
+                        </div>
+
+                        <div class="form-group full-width">
+                            <label for="applyCondition">应用条件</label>
+                            <p class="field-desc">效果生效所需满足的条件表达式</p>
+                            <textarea id="applyCondition" rows="3" placeholder="例如：@attributes.hp.value > 0"></textarea>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Damage Parameters Section -->
+                <section class="param-section">
+                    <div class="section-header">
+                        <span class="section-icon">⚔️</span>
+                        <h2>伤害参数</h2>
+                    </div>
+
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="damageRoll">伤害骰</label>
+                            <p class="field-desc">伤害掷骰公式</p>
+                            <input type="text" id="damageRoll" placeholder="例如：2d6、1d8+@abilities.con.mod">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="damageType">伤害类型</label>
+                            <p class="field-desc">造成的伤害属性</p>
+                            <select id="damageType">
+                                <option value="piercing">穿刺 (piercing)</option>
+                                <option value="slashing">挥砍 (slashing)</option>
+                                <option value="bludgeoning">钝击 (bludgeoning)</option>
+                                <option value="fire">火焰 (fire)</option>
+                                <option value="cold">冰冷 (cold)</option>
+                                <option value="lightning">闪电 (lightning)</option>
+                                <option value="thunder">雷鸣 (thunder)</option>
+                                <option value="acid">强酸 (acid)</option>
+                                <option value="poison">毒素 (poison)</option>
+                                <option value="necrotic">黯蚀 (necrotic)</option>
+                                <option value="radiant">光耀 (radiant)</option>
+                                <option value="psychic">心灵 (psychic)</option>
+                                <option value="force">力场 (force)</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="damageBeforeSave">豁免前伤害</label>
+                            <p class="field-desc">是否在豁免掷骰前造成伤害</p>
+                            <div class="toggle-group">
+                                <button type="button" class="toggle-btn" data-value="true" data-target="damageBeforeSave">是</button>
+                                <button type="button" class="toggle-btn active" data-value="false" data-target="damageBeforeSave">否</button>
+                            </div>
+                            <input type="hidden" id="damageBeforeSave" value="false">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="saveDamage">豁免后伤害</label>
+                            <p class="field-desc">豁免成功后的伤害处理</p>
+                            <select id="saveDamage">
+                                <option value="nodamage">无伤害 (nodamage)</option>
+                                <option value="halfdamage">半伤害 (halfdamage)</option>
+                                <option value="fulldamage">全伤害 (fulldamage)</option>
+                            </select>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Save/Check Parameters Section -->
+                <section class="param-section">
+                    <div class="section-header">
+                        <span class="section-icon">🎲</span>
+                        <h2>豁免/检定参数</h2>
+                    </div>
+
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="saveDC">豁免 DC</label>
+                            <p class="field-desc">支持 @-field 表达式，如 @attributes.spell.dc</p>
+                            <input type="text" id="saveDC" placeholder="例如：15、@attributes.spell.dc">
+                        </div>
+
+                        <div class="form-group">
+                            <label>豁免属性</label>
+                            <p class="field-desc">选择豁免使用的属性（可多选，用 | 连接）</p>
+                            <div class="checkbox-group">
+                                <label class="checkbox-item">
+                                    <input type="checkbox" value="str" data-group="saveAbility">
+                                    <span>力量</span>
+                                </label>
+                                <label class="checkbox-item">
+                                    <input type="checkbox" value="dex" data-group="saveAbility">
+                                    <span>敏捷</span>
+                                </label>
+                                <label class="checkbox-item">
+                                    <input type="checkbox" value="con" data-group="saveAbility">
+                                    <span>体质</span>
+                                </label>
+                                <label class="checkbox-item">
+                                    <input type="checkbox" value="int" data-group="saveAbility">
+                                    <span>智力</span>
+                                </label>
+                                <label class="checkbox-item">
+                                    <input type="checkbox" value="wis" data-group="saveAbility">
+                                    <span>感知</span>
+                                </label>
+                                <label class="checkbox-item">
+                                    <input type="checkbox" value="cha" data-group="saveAbility">
+                                    <span>魅力</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="rollType">检定类型</label>
+                            <p class="field-desc">掷骰类型（设置豁免属性后默认为 save）</p>
+                            <select id="rollType">
+                                <option value="">-- 不设置 --</option>
+                                <option value="save">豁免 (save)</option>
+                                <option value="check">检定 (check)</option>
+                                <option value="skill">技能 (skill)</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="saveMagic">魔法豁免</label>
+                            <p class="field-desc">视为魔法效果（用于魔法抗性）</p>
+                            <div class="toggle-group">
+                                <button type="button" class="toggle-btn" data-value="true" data-target="saveMagic">是</button>
+                                <button type="button" class="toggle-btn active" data-value="false" data-target="saveMagic">否</button>
+                            </div>
+                            <input type="hidden" id="saveMagic" value="false">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="saveRemove">豁免移除效果</label>
+                            <p class="field-desc">豁免成功后是否移除效果</p>
+                            <div class="toggle-group">
+                                <button type="button" class="toggle-btn active" data-value="true" data-target="saveRemove">是</button>
+                                <button type="button" class="toggle-btn" data-value="false" data-target="saveRemove">否</button>
+                            </div>
+                            <input type="hidden" id="saveRemove" value="true">
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Action Save Parameters Section -->
+                <section class="param-section">
+                    <div class="section-header">
+                        <span class="section-icon">🎯</span>
+                        <h2>动作豁免参数</h2>
+                    </div>
+                    <p class="section-desc">用于需要玩家消耗动作来尝试豁免的效果（如挣脱擒抱）</p>
+
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="actionSave">动作豁免</label>
+                            <p class="field-desc">dialog = 提示玩家使用动作；roll = 通过聊天卡掷骰</p>
+                            <select id="actionSave">
+                                <option value="">-- 不设置 --</option>
+                                <option value="dialog">对话框 (dialog)</option>
+                                <option value="roll">掷骰卡 (roll)</option>
+                            </select>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Display Parameters Section -->
+                <section class="param-section">
+                    <div class="section-header">
+                        <span class="section-icon">💬</span>
+                        <h2>显示参数</h2>
+                    </div>
+
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="chatFlavor">聊天描述</label>
+                            <p class="field-desc">聊天消息中显示的描述文字</p>
+                            <input type="text" id="chatFlavor" placeholder="例如：烈焰灼烧着你的身体">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="rollMode">掷骰可见性</label>
+                            <p class="field-desc">掷骰结果的可见范围</p>
+                            <select id="rollMode">
+                                <option value="">-- 不设置 --</option>
+                                <option value="publicroll">公开 (publicroll)</option>
+                                <option value="gmroll">仅 GM (gmroll)</option>
+                                <option value="blindroll">盲骰 (blindroll)</option>
+                                <option value="selfroll">仅自己 (selfroll)</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="actionType">动作类型</label>
+                            <p class="field-desc">用于显示的物品动作类型</p>
+                            <select id="actionType">
+                                <option value="">-- 不设置 --</option>
+                                <option value="mwak">近战武器攻击 (mwak)</option>
+                                <option value="rwak">远程武器攻击 (rwak)</option>
+                                <option value="msak">近战法术攻击 (msak)</option>
+                                <option value="rsak">远程法术攻击 (rsak)</option>
+                                <option value="other" selected>其他 (other)</option>
+                            </select>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Advanced Parameters Section -->
+                <section class="param-section">
+                    <div class="section-header">
+                        <span class="section-icon">🔧</span>
+                        <h2>高级参数</h2>
+                    </div>
+
+                    <div class="form-grid">
+                        <div class="form-group full-width">
+                            <label for="removeCondition">移除条件</label>
+                            <p class="field-desc">条件表达式 - 为 true 时移除效果</p>
+                            <textarea id="removeCondition" rows="2" placeholder="例如：@attributes.hp.value <= 0"></textarea>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="itemName">物品名称</label>
+                            <p class="field-desc">用作模板的物品 UUID 或名称</p>
+                            <input type="text" id="itemName" placeholder="例如：燃烧之触">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="macro">宏</label>
+                            <p class="field-desc">处理时调用的宏名称</p>
+                            <input type="text" id="macro" placeholder="例如：ItemMacro、myCustomMacro">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="killAnim">禁用动画</label>
+                            <p class="field-desc">禁用 Sequencer 动画效果</p>
+                            <div class="toggle-group">
+                                <button type="button" class="toggle-btn" data-value="true" data-target="killAnim">是</button>
+                                <button type="button" class="toggle-btn active" data-value="false" data-target="killAnim">否</button>
+                            </div>
+                            <input type="hidden" id="killAnim" value="false">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="allowIncapacitated">允许失能处理</label>
+                            <p class="field-desc">目标失能时仍然处理效果</p>
+                            <div class="toggle-group">
+                                <button type="button" class="toggle-btn active" data-value="true" data-target="allowIncapacitated">是</button>
+                                <button type="button" class="toggle-btn" data-value="false" data-target="allowIncapacitated">否</button>
+                            </div>
+                            <input type="hidden" id="allowIncapacitated" value="true">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="fastForwardDamage">快进伤害</label>
+                            <p class="field-desc">跳过伤害对话框</p>
+                            <div class="toggle-group tri-state">
+                                <button type="button" class="toggle-btn active" data-value="" data-target="fastForwardDamage">不设置</button>
+                                <button type="button" class="toggle-btn" data-value="true" data-target="fastForwardDamage">是</button>
+                                <button type="button" class="toggle-btn" data-value="false" data-target="fastForwardDamage">否</button>
+                            </div>
+                            <input type="hidden" id="fastForwardDamage" value="">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="fastForwardAttack">快进攻击</label>
+                            <p class="field-desc">跳过攻击对话框</p>
+                            <div class="toggle-group tri-state">
+                                <button type="button" class="toggle-btn active" data-value="" data-target="fastForwardAttack">不设置</button>
+                                <button type="button" class="toggle-btn" data-value="true" data-target="fastForwardAttack">是</button>
+                                <button type="button" class="toggle-btn" data-value="false" data-target="fastForwardAttack">否</button>
+                            </div>
+                            <input type="hidden" id="fastForwardAttack" value="">
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Output Section -->
+            <section class="output-section">
+                <div class="section-header">
+                    <span class="section-icon">📋</span>
+                    <h2>生成结果</h2>
+                </div>
+                <div class="output-container">
+                    <pre id="output" class="output-code"></pre>
+                    <button type="button" class="copy-btn" id="copyBtn">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                        </svg>
+                        <span>复制</span>
+                    </button>
+                </div>
+                <p class="copy-hint" id="copyHint">点击按钮复制到剪贴板</p>
+            </section>
+
+            <!-- Save/Load Section -->
+            <section class="param-section storage-section">
+                <div class="section-header">
+                    <span class="section-icon">💾</span>
+                    <h2>保存与加载</h2>
+                </div>
+
+                <div class="storage-grid">
+                    <!-- Save Area -->
+                    <div class="storage-area">
+                        <label>保存当前配置</label>
+                        <div class="save-row">
+                            <input type="text" id="saveName" placeholder="输入预设名称...">
+                            <button type="button" class="action-btn save-btn" id="saveBtn">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                                    <polyline points="17 21 17 13 7 13 7 21"/>
+                                    <polyline points="7 3 7 8 15 8"/>
+                                </svg>
+                                保存
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Load Area -->
+                    <div class="storage-area">
+                        <label>加载已保存配置</label>
+                        <div class="load-row">
+                            <select id="loadSelect">
+                                <option value="">-- 选择预设 --</option>
+                            </select>
+                            <button type="button" class="action-btn load-btn" id="loadBtn">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                    <polyline points="7 10 12 15 17 10"/>
+                                    <line x1="12" y1="15" x2="12" y2="3"/>
+                                </svg>
+                                加载
+                            </button>
+                            <button type="button" class="action-btn delete-btn" id="deleteBtn">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <polyline points="3 6 5 6 21 6"/>
+                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Import from string -->
+                <div class="import-area">
+                    <label>从字符串导入</label>
+                    <p class="field-desc">粘贴 OverTime 字符串，自动解析并填充表单</p>
+                    <div class="import-row">
+                        <textarea id="importString" rows="2" placeholder="粘贴 OverTime 字符串，例如：turn=start, damageRoll=2d6, damageType=fire"></textarea>
+                        <button type="button" class="action-btn import-btn" id="importBtn">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                <polyline points="14 2 14 8 20 8"/>
+                                <line x1="12" y1="18" x2="12" y2="12"/>
+                                <line x1="9" y1="15" x2="15" y2="15"/>
+                            </svg>
+                            解析导入
+                        </button>
+                    </div>
+                </div>
+
+                <p class="storage-hint" id="storageHint">预设保存在浏览器本地存储中</p>
+            </section>
+        </main>
+
+        <footer class="footer">
+            <p>适用于 Foundry VTT Midi-QOL 模组</p>
+        </footer>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
